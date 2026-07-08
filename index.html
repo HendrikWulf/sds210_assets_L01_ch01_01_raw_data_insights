@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>From Raw Data to Insight</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+    :root {
+        --bg: #f8fafc;
+        --panel: #ffffff;
+        --ink: #1e293b;
+        --muted: #64748b;
+        --line: #cbd5e1;
+        --accent: #2563eb;
+        --accent-soft: #dbeafe;
+        --green: #16a34a;
+        --orange: #f97316;
+        --red: #dc2626;
+        --shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 55%, #ecfeff 100%);
+        color: var(--ink);
+    }
+
+    .app {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px;
+    }
+
+    header {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        align-items: flex-start;
+        margin-bottom: 18px;
+    }
+
+    h1 {
+        margin: 0;
+        font-size: clamp(1.5rem, 2vw, 2rem);
+        line-height: 1.15;
+    }
+
+    .subtitle {
+        color: var(--muted);
+        margin: 8px 0 0;
+        max-width: 760px;
+        line-height: 1.5;
+    }
+
+    .stepbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 18px 0 20px;
+    }
+
+    button {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 9px 14px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 2px 5px rgba(15, 23, 42, 0.06);
+        transition: transform 0.15s ease, background 0.15s ease, border 0.15s ease;
+    }
+
+    button:hover {
+        transform: translateY(-1px);
+        border-color: var(--accent);
+    }
+
+    button.active {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: 1.05fr 1.35fr 1.05fr;
+        gap: 16px;
+    }
+
+    .panel {
+        background: rgba(255, 255, 255, 0.92);
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        box-shadow: var(--shadow);
+        padding: 16px;
+        min-height: 360px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .panel h2 {
+        margin: 0 0 8px;
+        font-size: 1rem;
+    }
+
+    .panel p {
+        margin: 0 0 14px;
+        color: var(--muted);
+        font-size: 0.92rem;
+        line-height: 1.45;
+    }
+
+    pre {
+        background: #0f172a;
+        color: #dbeafe;
+        border-radius: 12px;
+        padding: 12px;
+        font-size: 0.8rem;
+        line-height: 1.45;
+        overflow: auto;
+        min-height: 184px;
+    }
+
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.82rem;
+        display: none;
+    }
+
+    th, td {
+        border-bottom: 1px solid #e2e8f0;
+        padding: 7px 6px;
+        text-align: left;
+    }
+
+    th {
+        color: #334155;
+        background: #f1f5f9;
+    }
+
+    .insight {
+        margin-top: 14px;
+        padding: 12px;
+        border-radius: 14px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: var(--muted);
+        font-size: 0.9rem;
+        line-height: 1.45;
+    }
+
+    svg {
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+
+    .axis {
+        stroke: #94a3b8;
+        stroke-width: 2;
+    }
+
+    .gridline {
+        stroke: #e2e8f0;
+        stroke-width: 1;
+    }
+
+    .line {
+        fill: none;
+        stroke: var(--red);
+        stroke-width: 4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 900;
+        stroke-dashoffset: 900;
+        transition: stroke-dashoffset 1.2s ease;
+    }
+
+    .line.reveal {
+        stroke-dashoffset: 0;
+    }
+
+    .dot {
+        fill: white;
+        stroke: var(--red);
+        stroke-width: 3;
+        opacity: 0;
+        transform-origin: center;
+        transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .dot.reveal {
+        opacity: 1;
+    }
+
+    .map-cell {
+        stroke: white;
+        stroke-width: 3;
+        rx: 12;
+        transition: fill 0.4s ease, transform 0.4s ease, opacity 0.4s ease;
+        transform-origin: center;
+        opacity: 0.6;
+    }
+
+    .map-cell.hot {
+        fill: #ef4444;
+        opacity: 1;
+    }
+
+    .map-cell.warm {
+        fill: #fb923c;
+        opacity: 1;
+    }
+
+    .map-cell.cool {
+        fill: #60a5fa;
+        opacity: 1;
+    }
+
+    .map-label {
+        font-size: 13px;
+        fill: #334155;
+        font-weight: 700;
+    }
+
+    .year-pill {
+        position: absolute;
+        right: 16px;
+        top: 16px;
+        background: var(--accent-soft);
+        color: #1d4ed8;
+        font-weight: 800;
+        border-radius: 999px;
+        padding: 7px 11px;
+        font-size: 0.85rem;
+    }
+
+    .legend {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 0.8rem;
+    }
+
+    .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .swatch {
+        width: 13px;
+        height: 13px;
+        border-radius: 4px;
+        display: inline-block;
+    }
+
+    .workflow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+    }
+
+    .chip {
+        border: 1px solid #cbd5e1;
+        border-radius: 999px;
+        padding: 7px 10px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        background: white;
+        color: #475569;
+    }
+
+    .chip.done {
+        border-color: var(--green);
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .arrow {
+        color: #94a3b8;
+        font-weight: 900;
+    }
+
+    @media (max-width: 900px) {
+        header {
+            display: block;
+        }
+
+        .grid {
+            grid-template-columns: 1fr;
+        }
+
+        .panel {
+            min-height: auto;
+        }
+    }
+</style>
+</head>
+<body>
+<div class="app">
+    <header>
+        <div>
+            <h1>From Raw Data to Insight</h1>
+            <p class="subtitle">
+                Use the workflow buttons to move from unreadable climate records to representations that answer different questions:
+                What changed? Where did it happen? How did the pattern evolve over time?
+            </p>
+        </div>
+    </header>
+
+    <nav class="stepbar" aria-label="Explorer steps">
+        <button class="active" data-step="0">1 Raw records</button>
+        <button data-step="1">2 Parse table</button>
+        <button data-step="2">3 Plot trend</button>
+        <button data-step="3">4 Map pattern</button>
+        <button data-step="4">5 Animate time</button>
+        <button data-step="5">Reset</button>
+    </nav>
+
+    <main class="grid">
+        <section class="panel">
+            <h2>Data view</h2>
+            <p id="dataDescription">At first, the file is technically correct but hard to interpret.</p>
+
+            <pre id="rawBlock">029740 99999 195201010000 200  23 ***  15 OVC
+029740 99999 195201010600 220  18 ***   8 OVC
+029740 99999 195201011200 220  21 ***   5 OVC
+...
+029740 99999 202501011200 215  31 ***   7 CLR</pre>
+
+            <table id="dataTable" aria-label="Parsed climate data table">
+                <thead>
+                    <tr>
+                        <th>Year</th>
+                        <th>Region</th>
+                        <th>Anomaly</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td>1950</td><td>North</td><td>-0.2</td></tr>
+                    <tr><td>1975</td><td>West</td><td>0.1</td></tr>
+                    <tr><td>2000</td><td>East</td><td>0.5</td></tr>
+                    <tr><td>2025</td><td>South</td><td>1.2</td></tr>
+                </tbody>
+            </table>
+
+            <div class="workflow">
+                <span class="chip" id="chipRaw">raw file</span>
+                <span class="arrow">→</span>
+                <span class="chip" id="chipTable">structured table</span>
+                <span class="arrow">→</span>
+                <span class="chip" id="chipInsight">insight</span>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Time view</h2>
+            <p id="chartDescription">A plot can reveal temporal change that is hidden in raw rows.</p>
+
+            <svg viewBox="0 0 520 300" role="img" aria-label="Temperature anomaly line chart">
+                <line class="gridline" x1="60" y1="60" x2="480" y2="60"></line>
+                <line class="gridline" x1="60" y1="130" x2="480" y2="130"></line>
+                <line class="gridline" x1="60" y1="200" x2="480" y2="200"></line>
+                <line class="axis" x1="60" y1="240" x2="480" y2="240"></line>
+                <line class="axis" x1="60" y1="40" x2="60" y2="240"></line>
+
+                <text x="60" y="270" fill="#64748b" font-size="13">1950</text>
+                <text x="235" y="270" fill="#64748b" font-size="13">1990</text>
+                <text x="440" y="270" fill="#64748b" font-size="13">2025</text>
+                <text x="12" y="62" fill="#64748b" font-size="13">warm</text>
+                <text x="20" y="242" fill="#64748b" font-size="13">cool</text>
+
+                <path id="trendLine" class="line" d="M 60 215 C 120 205, 150 198, 190 185 S 270 155, 315 135 S 390 90, 480 55"></path>
+
+                <circle class="dot" cx="60" cy="215" r="7"></circle>
+                <circle class="dot" cx="190" cy="185" r="7"></circle>
+                <circle class="dot" cx="315" cy="135" r="7"></circle>
+                <circle class="dot" cx="480" cy="55" r="7"></circle>
+            </svg>
+
+            <div class="insight" id="chartInsight">
+                Start with the raw records, then reveal the line chart to see the long-term pattern.
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="year-pill" id="yearPill">1950</div>
+            <h2>Space-time view</h2>
+            <p id="mapDescription">A map adds the spatial question: where are the strongest changes?</p>
+
+            <svg viewBox="0 0 360 300" role="img" aria-label="Simplified anomaly map">
+                <rect x="40" y="55" width="120" height="90" class="map-cell cool" id="cellNW"></rect>
+                <rect x="175" y="55" width="120" height="90" class="map-cell cool" id="cellNE"></rect>
+                <rect x="40" y="160" width="120" height="90" class="map-cell cool" id="cellSW"></rect>
+                <rect x="175" y="160" width="120" height="90" class="map-cell cool" id="cellSE"></rect>
+
+                <text x="78" y="108" class="map-label">North</text>
+                <text x="213" y="108" class="map-label">East</text>
+                <text x="78" y="213" class="map-label">West</text>
+                <text x="213" y="213" class="map-label">South</text>
+            </svg>
+
+            <div class="legend">
+                <span><span class="swatch" style="background:#60a5fa"></span> cooler</span>
+                <span><span class="swatch" style="background:#fb923c"></span> warmer</span>
+                <span><span class="swatch" style="background:#ef4444"></span> hottest</span>
+            </div>
+
+            <div class="insight" id="mapInsight">
+                Click “Map pattern” or “Animate time” to connect temporal change with spatial variation.
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+    const buttons = document.querySelectorAll("button[data-step]");
+    const rawBlock = document.getElementById("rawBlock");
+    const dataTable = document.getElementById("dataTable");
+    const dataDescription = document.getElementById("dataDescription");
+    const chartDescription = document.getElementById("chartDescription");
+    const mapDescription = document.getElementById("mapDescription");
+    const chartInsight = document.getElementById("chartInsight");
+    const mapInsight = document.getElementById("mapInsight");
+    const trendLine = document.getElementById("trendLine");
+    const dots = document.querySelectorAll(".dot");
+    const yearPill = document.getElementById("yearPill");
+
+    const chips = {
+        raw: document.getElementById("chipRaw"),
+        table: document.getElementById("chipTable"),
+        insight: document.getElementById("chipInsight")
+    };
+
+    const cells = [
+        document.getElementById("cellNW"),
+        document.getElementById("cellNE"),
+        document.getElementById("cellSW"),
+        document.getElementById("cellSE")
+    ];
+
+    let timer = null;
+
+    function setActive(step) {
+        buttons.forEach(button => {
+            button.classList.toggle("active", Number(button.dataset.step) === step);
+        });
+    }
+
+    function resetMap() {
+        cells.forEach(cell => {
+            cell.classList.remove("warm", "hot");
+            cell.classList.add("cool");
+            cell.style.transform = "scale(1)";
+        });
+        yearPill.textContent = "1950";
+    }
+
+    function resetAll() {
+        clearInterval(timer);
+        timer = null;
+        setActive(0);
+        rawBlock.style.display = "block";
+        dataTable.style.display = "none";
+        dataDescription.textContent = "At first, the file is technically correct but hard to interpret.";
+        chartDescription.textContent = "A plot can reveal temporal change that is hidden in raw rows.";
+        mapDescription.textContent = "A map adds the spatial question: where are the strongest changes?";
+        chartInsight.textContent = "Start with the raw records, then reveal the line chart to see the long-term pattern.";
+        mapInsight.textContent = "Click “Map pattern” or “Animate time” to connect temporal change with spatial variation.";
+        trendLine.classList.remove("reveal");
+        dots.forEach(dot => dot.classList.remove("reveal"));
+        Object.values(chips).forEach(chip => chip.classList.remove("done"));
+        chips.raw.classList.add("done");
+        resetMap();
+    }
+
+    function parseTable() {
+        clearInterval(timer);
+        setActive(1);
+        rawBlock.style.display = "none";
+        dataTable.style.display = "table";
+        dataDescription.textContent = "Programming turns raw rows into named columns that we can filter, summarize, and visualize.";
+        chips.raw.classList.add("done");
+        chips.table.classList.add("done");
+    }
+
+    function revealTrend() {
+        parseTable();
+        setActive(2);
+        chartDescription.textContent = "The same records now reveal a clear warming trend over time.";
+        chartInsight.textContent = "The question “How do values change over time?” is easier to answer with a time view than with raw text.";
+        trendLine.classList.add("reveal");
+        dots.forEach((dot, index) => {
+            setTimeout(() => dot.classList.add("reveal"), 200 + index * 180);
+        });
+        chips.insight.classList.add("done");
+    }
+
+    function mapPattern() {
+        revealTrend();
+        clearInterval(timer);
+        setActive(3);
+        mapDescription.textContent = "Spatial visualization shows that change is not evenly distributed across regions.";
+        cells[0].className.baseVal = "map-cell warm";
+        cells[1].className.baseVal = "map-cell hot";
+        cells[2].className.baseVal = "map-cell warm";
+        cells[3].className.baseVal = "map-cell hot";
+        cells.forEach((cell, index) => {
+            cell.style.transform = index % 2 === 0 ? "scale(1.02)" : "scale(1.06)";
+        });
+        yearPill.textContent = "2025";
+        mapInsight.textContent = "The map answers “where?” while the line chart answers “when?”. Together, they support spatial data science.";
+    }
+
+    function animateTime() {
+        revealTrend();
+        setActive(4);
+        const years = [
+            { year: "1950", classes: ["cool", "cool", "cool", "cool"] },
+            { year: "1975", classes: ["cool", "warm", "cool", "warm"] },
+            { year: "2000", classes: ["warm", "warm", "warm", "hot"] },
+            { year: "2025", classes: ["warm", "hot", "warm", "hot"] }
+        ];
+
+        let index = 0;
+        mapInsight.textContent = "Animation connects space and time: the pattern changes across regions and years.";
+        mapDescription.textContent = "Watch how the spatial pattern evolves as the year changes.";
+
+        clearInterval(timer);
+        timer = setInterval(() => {
+            const frame = years[index];
+            yearPill.textContent = frame.year;
+
+            cells.forEach((cell, cellIndex) => {
+                cell.className.baseVal = "map-cell " + frame.classes[cellIndex];
+                cell.style.transform = frame.classes[cellIndex] === "hot" ? "scale(1.07)" : "scale(1.02)";
+            });
+
+            index = (index + 1) % years.length;
+        }, 850);
+    }
+
+    function handleStep(step) {
+        if (step === 0) resetAll();
+        if (step === 1) parseTable();
+        if (step === 2) revealTrend();
+        if (step === 3) mapPattern();
+        if (step === 4) animateTime();
+        if (step === 5) resetAll();
+    }
+
+    buttons.forEach(button => {
+        button.addEventListener("click", () => {
+            handleStep(Number(button.dataset.step));
+        });
+    });
+
+    resetAll();
+</script>
+</body>
+</html>
